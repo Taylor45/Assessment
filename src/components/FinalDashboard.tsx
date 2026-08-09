@@ -6,7 +6,6 @@ import {
   TrendingUp, ArrowUpRight, HelpCircle
 } from 'lucide-react';
 import {
-  Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis,
   ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Legend
 } from 'recharts';
 import { questions, dimensions } from '../questions';
@@ -49,50 +48,7 @@ const CustomTooltip = ({ active, payload }: any) => {
   return null;
 };
 
-const CustomRadiusTick = ({ x, y, payload, isMobile, cx, cy, radius, angle }: any) => {
-  if (!payload || payload.value === undefined) return null;
-  const valStr = Number(payload.value).toFixed(1);
-  const boxWidth = isMobile ? 24 : 28;
-  const boxHeight = isMobile ? 14 : 16;
-
-  let tickX = x;
-  let tickY = y;
-  if (cx !== undefined && cy !== undefined && radius !== undefined && angle !== undefined) {
-    const angleRad = -angle * Math.PI / 180;
-    tickX = cx + radius * Math.cos(angleRad);
-    tickY = cy + radius * Math.sin(angleRad);
-  }
-
-  return (
-    <g transform={`translate(${tickX}, ${tickY})`}>
-      <rect
-        x={-boxWidth / 2}
-        y={-boxHeight / 2}
-        width={boxWidth}
-        height={boxHeight}
-        rx={4}
-        fill="#FFFFFF"
-        stroke="#D9D9C2"
-        strokeWidth={1}
-        className="shadow-xs"
-      />
-      <text
-        x={0}
-        y={isMobile ? 3 : 3.5}
-        textAnchor="middle"
-        fill="#5A5A40"
-        fontSize={isMobile ? 8 : 9}
-        fontWeight="600"
-        className="font-mono"
-      >
-        {valStr}
-      </text>
-    </g>
-  );
-};
-
 export default function FinalDashboard({ answers, onReset }: FinalDashboardProps) {
-  const [chartType, setChartType] = useState<'radar' | 'bar'>('radar');
   const [isMobile, setIsMobile] = useState<boolean>(false);
 
   // Monitor screen size for robust chart responsiveness
@@ -237,7 +193,7 @@ export default function FinalDashboard({ answers, onReset }: FinalDashboardProps
           </p>
         </div>
 
-        <div className="flex items-center gap-3 self-stretch sm:self-auto">
+        <div className="flex flex-wrap items-center gap-3 self-stretch sm:self-auto">
           <button
             onClick={handlePrint}
             className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-white border border-natural-olive text-natural-olive hover:bg-natural-sand/25 font-serif font-bold text-xs sm:text-sm rounded-full shadow-xs transition-all cursor-pointer"
@@ -346,74 +302,39 @@ export default function FinalDashboard({ answers, onReset }: FinalDashboardProps
             <div className="bg-white rounded-2xl border border-natural-sand shadow-sm p-4 sm:p-6 relative overflow-hidden flex flex-col justify-between print:shadow-none w-full min-w-0">
               <div className="flex items-center justify-between mb-4 no-print">
                 <h4 className="font-serif font-bold text-natural-olive text-sm sm:text-base">
-                  Maturity Visualization
+                  Practice Distribution
                 </h4>
-                {/* Chart Type Toggle */}
-                <div className="flex rounded-full bg-natural-sand/30 p-0.5 border border-natural-sand text-[10px] font-semibold">
-                  <button
-                    onClick={() => setChartType('radar')}
-                    className={`px-3 py-1 rounded-full transition-colors cursor-pointer ${
-                      chartType === 'radar' ? 'bg-white text-natural-olive shadow-xs' : 'text-natural-accent'
-                    }`}
-                  >
-                    Radar View
-                  </button>
-                  <button
-                    onClick={() => setChartType('bar')}
-                    className={`px-3 py-1 rounded-full transition-colors cursor-pointer ${
-                      chartType === 'bar' ? 'bg-white text-natural-olive shadow-xs' : 'text-natural-accent'
-                    }`}
-                  >
-                    Distribution View
-                  </button>
+                <div className="px-3 py-1 rounded-full bg-natural-sand/30 border border-natural-sand text-[10px] font-semibold text-natural-olive">
+                  Distribution View
                 </div>
               </div>
 
               {/* Added a clean print title for chart */}
               <div className="hidden print:block mb-2">
                 <h4 className="font-serif font-bold text-natural-olive text-xs">
-                  Maturity {chartType === 'radar' ? 'Radar Profile' : 'Practice Distribution'}
+                  Maturity Practice Distribution
                 </h4>
               </div>
 
               {/* Interactive Screen-Only Chart Wrapper */}
               <div className="h-64 sm:h-72 w-full flex items-center justify-center print:hidden min-w-0 overflow-hidden relative">
                 <ResponsiveContainer width="100%" height="100%">
-                  {chartType === 'radar' ? (
-                    <RadarChart cx="50%" cy="50%" outerRadius={isMobile ? "58%" : "78%"} data={chartData}>
-                      <PolarGrid stroke="#D9D9C2" />
-                      <PolarAngleAxis dataKey="subject" tick={{ fill: '#2C2C24', fontSize: isMobile ? 8 : 10, fontWeight: 600 }} />
-                      <PolarRadiusAxis angle={30} domain={[1.0, 3.0]} tick={<CustomRadiusTick isMobile={isMobile} />} />
-                      <Tooltip content={<CustomTooltip />} />
-                      <Radar
-                        name="Maturity Level"
-                        dataKey="Maturity"
-                        stroke="#5A5A40"
-                        strokeWidth={2}
-                        fill="#A8A878"
-                        fillOpacity={0.3}
-                        dot={{ r: 4.5, fill: '#5A5A40', stroke: '#fff', strokeWidth: 1.5 }}
-                        activeDot={{ r: 6.5, fill: '#5A5A40', stroke: '#fff', strokeWidth: 2 }}
-                      />
-                    </RadarChart>
-                  ) : (
-                    <BarChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: isMobile ? 55 : 65 }}>
-                      <XAxis
-                        dataKey="subject"
-                        tick={{ fill: '#2C2C24', fontSize: isMobile ? 7.5 : 8.5, dy: 6 }}
-                        interval={0}
-                        angle={-25}
-                        textAnchor="end"
-                        height={isMobile ? 55 : 65}
-                      />
-                      <YAxis tick={{ fill: '#2C2C24', fontSize: isMobile ? 8 : 9 }} />
-                      <Tooltip content={<CustomTooltip />} />
-                      <Legend verticalAlign="top" height={32} wrapperStyle={{ fontSize: isMobile ? 8 : 9, paddingBottom: 8 }} />
-                      <Bar dataKey="L1_Count" name="L1 Counts" fill="#D9D9C2" stackId="a" radius={[0, 0, 0, 0]} />
-                      <Bar dataKey="L2_Count" name="L2 Counts" fill="#A8A878" stackId="a" radius={[0, 0, 0, 0]} />
-                      <Bar dataKey="L3_Count" name="L3 Counts" fill="#5A5A40" stackId="a" radius={[4, 4, 0, 0]} />
-                    </BarChart>
-                  )}
+                  <BarChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: isMobile ? 55 : 65 }}>
+                    <XAxis
+                      dataKey="subject"
+                      tick={{ fill: '#2C2C24', fontSize: isMobile ? 7.5 : 8.5, dy: 6 }}
+                      interval={0}
+                      angle={-25}
+                      textAnchor="end"
+                      height={isMobile ? 55 : 65}
+                    />
+                    <YAxis tick={{ fill: '#2C2C24', fontSize: isMobile ? 8 : 9 }} />
+                    <Tooltip content={<CustomTooltip />} />
+                    <Legend verticalAlign="top" height={32} wrapperStyle={{ fontSize: isMobile ? 8 : 9, paddingBottom: 8 }} />
+                    <Bar dataKey="L1_Count" name="L1 Counts" fill="#D9D9C2" stackId="a" radius={[0, 0, 0, 0]} />
+                    <Bar dataKey="L2_Count" name="L2 Counts" fill="#A8A878" stackId="a" radius={[0, 0, 0, 0]} />
+                    <Bar dataKey="L3_Count" name="L3 Counts" fill="#5A5A40" stackId="a" radius={[4, 4, 0, 0]} />
+                  </BarChart>
                 </ResponsiveContainer>
               </div>
 
@@ -422,38 +343,21 @@ export default function FinalDashboard({ answers, onReset }: FinalDashboardProps
                 className="absolute left-[-9999px] top-0 opacity-0 pointer-events-none print:static print:opacity-100 print:pointer-events-auto print:flex print:items-center print:justify-center print:w-full print:mx-auto" 
                 style={{ height: '240px', width: '340px' }}
               >
-                {chartType === 'radar' ? (
-                  <RadarChart cx="50%" cy="50%" outerRadius="58%" data={chartData} width={340} height={240}>
-                    <PolarGrid stroke="#D9D9C2" />
-                    <PolarAngleAxis dataKey="subject" tick={{ fill: '#2C2C24', fontSize: 9, fontWeight: 600 }} />
-                    <PolarRadiusAxis angle={30} domain={[1.0, 3.0]} tick={<CustomRadiusTick isMobile={false} />} />
-                    <Radar
-                      name="Maturity Level"
-                      dataKey="Maturity"
-                      stroke="#5A5A40"
-                      strokeWidth={2}
-                      fill="#A8A878"
-                      fillOpacity={0.3}
-                      dot={{ r: 4, fill: '#5A5A40', stroke: '#fff', strokeWidth: 1.5 }}
-                    />
-                  </RadarChart>
-                ) : (
-                  <BarChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 55 }} width={340} height={240}>
-                    <XAxis
-                      dataKey="subject"
-                      tick={{ fill: '#2C2C24', fontSize: 8.5, dy: 6 }}
-                      interval={0}
-                      angle={-25}
-                      textAnchor="end"
-                      height={55}
-                    />
-                    <YAxis tick={{ fill: '#2C2C24', fontSize: 9 }} />
-                    <Legend verticalAlign="top" height={28} wrapperStyle={{ fontSize: 9, paddingBottom: 6 }} />
-                    <Bar dataKey="L1_Count" name="L1 Counts" fill="#D9D9C2" stackId="a" radius={[0, 0, 0, 0]} />
-                    <Bar dataKey="L2_Count" name="L2 Counts" fill="#A8A878" stackId="a" radius={[0, 0, 0, 0]} />
-                    <Bar dataKey="L3_Count" name="L3 Counts" fill="#5A5A40" stackId="a" radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                )}
+                <BarChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 55 }} width={340} height={240}>
+                  <XAxis
+                    dataKey="subject"
+                    tick={{ fill: '#2C2C24', fontSize: 8.5, dy: 6 }}
+                    interval={0}
+                    angle={-25}
+                    textAnchor="end"
+                    height={55}
+                  />
+                  <YAxis tick={{ fill: '#2C2C24', fontSize: 9 }} />
+                  <Legend verticalAlign="top" height={28} wrapperStyle={{ fontSize: 9, paddingBottom: 6 }} />
+                  <Bar dataKey="L1_Count" name="L1 Counts" fill="#D9D9C2" stackId="a" radius={[0, 0, 0, 0]} />
+                  <Bar dataKey="L2_Count" name="L2 Counts" fill="#A8A878" stackId="a" radius={[0, 0, 0, 0]} />
+                  <Bar dataKey="L3_Count" name="L3 Counts" fill="#5A5A40" stackId="a" radius={[4, 4, 0, 0]} />
+                </BarChart>
               </div>
 
               <div className="mt-4 pt-4 border-t border-natural-sand/60 text-[11px] text-natural-accent text-center flex flex-col items-center gap-1">

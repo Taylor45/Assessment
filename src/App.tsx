@@ -5,10 +5,11 @@
 
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { ClipboardCheck } from 'lucide-react';
+import { ClipboardCheck, Download, Lock, Key, X, Eye, EyeOff, ShieldAlert } from 'lucide-react';
 
 import { questions, dimensions } from './questions';
 import { EquityLevel, Question, Dimension } from './types';
+import { scorm } from './scorm';
 
 // Components
 import Introduction from './components/Introduction';
@@ -37,13 +38,50 @@ export default function App() {
   const [activeDimensionFeedbackId, setActiveDimensionFeedbackId] = useState<number | null>(null);
   const [showResetConfirm, setShowResetConfirm] = useState<boolean>(false);
 
-  // Auto-resume from localStorage on mount
+  // SCORM Download Password Protection
+  const [showPasswordModal, setShowPasswordModal] = useState<boolean>(false);
+  const [passwordInput, setPasswordInput] = useState<string>('');
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [showPasswordText, setShowPasswordText] = useState<boolean>(false);
+
+  const handleOpenPasswordModal = () => {
+    setPasswordInput('');
+    setPasswordError(null);
+    setShowPasswordText(false);
+    setShowPasswordModal(true);
+  };
+
+  const handleVerifyPassword = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (passwordInput === 'M&E123') {
+      const link = document.createElement('a');
+      link.href = './scorm-course.zip';
+      link.download = 'equitable-me-reflection-scorm12.zip';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setShowPasswordModal(false);
+      setPasswordInput('');
+      setPasswordError(null);
+    } else {
+      setPasswordError('Incorrect password. Access denied.');
+    }
+  };
+
+  // Auto-resume from SCORM suspend_data or localStorage on mount
   useEffect(() => {
     try {
-      const saved = localStorage.getItem('me_assessment_answers');
+      let saved = scorm.getSuspendData();
+      if (saved) {
+        console.log('SCORM 1.2: Restoring progress from LMS suspend_data');
+      } else {
+        saved = localStorage.getItem('me_assessment_answers') || '';
+      }
+
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed && typeof parsed === 'object' && Object.keys(parsed).length > 0) {
+          setAnswers(parsed);
           const answeredIds = Object.keys(parsed).map(Number).filter(id => !isNaN(id) && id > 0);
           if (answeredIds.length > 0) {
             const maxAnswered = Math.max(...answeredIds);
@@ -59,14 +97,33 @@ export default function App() {
         }
       }
     } catch (e) {
-      console.error('Failed to parse local storage answers for auto-resume:', e);
+      console.error('Failed to parse answers for auto-resume:', e);
     }
   }, []);
 
-  // Sync state to local storage
+  // SCORM Lifecycle Initialization
+  useEffect(() => {
+    scorm.initialize();
+    // Do NOT call scorm.finish() here to avoid React Strict Mode double-render session killing.
+    // Unload listeners registered in scorm.ts handle finishing cleanly when window/iframe closes.
+  }, []);
+
+  // Sync state to local storage and track SCORM progress / suspend data
   useEffect(() => {
     localStorage.setItem('me_assessment_answers', JSON.stringify(answers));
+    const answeredCount = Object.keys(answers).length;
+    if (answeredCount > 0) {
+      scorm.setProgress(answeredCount, questions.length);
+      scorm.setSuspendData(JSON.stringify(answers));
+    }
   }, [answers]);
+
+  // Track SCORM completion
+  useEffect(() => {
+    if (step === 'final') {
+      scorm.complete();
+    }
+  }, [step]);
 
   // Handle Level Selection
   const handleSelectLevel = (level: EquityLevel) => {
@@ -192,7 +249,14 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2">
-            {/* Action buttons or info can go here */}
+            <button
+              onClick={handleOpenPasswordModal}
+              className="p-2.5 rounded-full border border-natural-olive/60 text-natural-olive hover:bg-natural-olive hover:text-white hover:border-transparent transition-all cursor-pointer shadow-xs flex items-center justify-center"
+              title="Download SCORM 1.2 Package"
+              aria-label="Download SCORM 1.2 Package"
+            >
+              <Download size={18} />
+            </button>
           </div>
         </div>
       </header>
@@ -292,6 +356,7 @@ export default function App() {
 
       {/* Custom Reset Confirmation Modal */}
       <AnimatePresence>
+        {/* Reset Confirmation Modal */}
         {showResetConfirm && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs no-print">
             <motion.div
@@ -328,6 +393,98 @@ export default function App() {
                   Yes, Reset Everything
                 </button>
               </div>
+            </motion.div>
+          </div>
+        )}
+
+        {/* SCORM Download Password Verification Modal */}
+        {showPasswordModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs no-print">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              transition={{ duration: 0.2 }}
+              className="bg-white border border-natural-sand rounded-2xl shadow-xl max-w-md w-full overflow-hidden"
+            >
+              <div className="flex justify-between items-center px-6 pt-6 pb-2">
+                <div className="flex items-center gap-2 text-natural-olive">
+                  <div className="p-2 rounded-xl bg-natural-sand/40 border border-natural-sand">
+                    <Lock size={18} />
+                  </div>
+                  <h3 className="font-serif font-bold text-natural-olive text-lg leading-snug">
+                    Protected Package
+                  </h3>
+                </div>
+                <button
+                  onClick={() => setShowPasswordModal(false)}
+                  className="p-1.5 text-natural-accent hover:text-natural-ink hover:bg-natural-sand/30 rounded-full transition-colors cursor-pointer"
+                  aria-label="Close modal"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              <form onSubmit={handleVerifyPassword} className="p-6 pt-2 space-y-4">
+                <p className="text-xs sm:text-sm text-natural-ink/75 leading-relaxed font-light">
+                  Please enter the package password to download the SCORM 1.2 ZIP package.
+                </p>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-serif font-bold text-natural-olive">
+                    Package Password
+                  </label>
+                  <div className="relative flex items-center">
+                    <input
+                      type={showPasswordText ? 'text' : 'password'}
+                      value={passwordInput}
+                      onChange={(e) => {
+                        setPasswordInput(e.target.value);
+                        if (passwordError) setPasswordError(null);
+                      }}
+                      placeholder="Enter password..."
+                      autoFocus
+                      className="w-full pl-3.5 pr-10 py-2.5 bg-natural-sand/20 border border-natural-sand rounded-xl text-sm font-mono text-natural-ink placeholder:font-sans placeholder:text-natural-accent focus:outline-none focus:ring-2 focus:ring-natural-olive/50 focus:border-natural-olive transition-all"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPasswordText(!showPasswordText)}
+                      className="absolute right-3 text-natural-accent hover:text-natural-olive transition-colors cursor-pointer"
+                      title={showPasswordText ? "Hide password" : "Show password"}
+                    >
+                      {showPasswordText ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+
+                  {passwordError && (
+                    <motion.div
+                      initial={{ opacity: 0, y: -4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="flex items-center gap-1.5 text-xs text-red-600 pt-1 font-medium"
+                    >
+                      <ShieldAlert size={14} className="shrink-0" />
+                      <span>{passwordError}</span>
+                    </motion.div>
+                  )}
+                </div>
+
+                <div className="pt-2 flex items-center justify-end gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowPasswordModal(false)}
+                    className="px-4 py-2 text-xs sm:text-sm font-medium text-natural-ink hover:bg-natural-sand/30 border border-natural-sand rounded-full transition-colors cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-5 py-2 text-xs sm:text-sm font-serif font-bold text-white bg-natural-olive hover:bg-natural-olive/90 rounded-full shadow-md transition-all cursor-pointer flex items-center gap-2"
+                  >
+                    <Download size={14} />
+                    <span>Download</span>
+                  </button>
+                </div>
+              </form>
             </motion.div>
           </div>
         )}

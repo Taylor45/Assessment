@@ -122,7 +122,7 @@ export default function Introduction({ onStart }: IntroductionProps) {
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ delay: 0.4, duration: 0.6 }}
-        className="bg-white border border-natural-sand rounded-2xl p-6 mb-10 flex flex-col sm:flex-row gap-5 items-start"
+        className="bg-white border border-natural-sand rounded-2xl p-6 mb-8 flex flex-col sm:flex-row gap-5 items-start"
       >
         <div className="p-3 rounded-full bg-natural-sand/40 text-natural-olive border border-natural-sand/80 flex-shrink-0">
           <HelpCircle size={22} />
